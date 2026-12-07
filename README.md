@@ -476,8 +476,8 @@ prediccions.
 
 El mapa es continua reproduint a partir dels fitxers mínims de la
 taula anterior. Les distàncies queden disponibles per a la comparació
-espacial posterior. Les files de test que ara també es poden consultar
-a la base completa continuen reservades per a l'avaluació final.
+espacial posterior. Les files de test es consulten a la base completa
+per a [l'avaluació del Lasso al test](#13-avaluació-en-el-test-20182020).
 
 Per veure el contingut de SQLite o consultar un tall concret:
 
@@ -504,7 +504,7 @@ rendiment de l'any anterior ja s'ha publicat quan es pronostica.
 Les capes de sòl, calendari i màscara s'apliquen retrospectivament.
 Els fitxers disponibles no documenten la data de publicació de
 cadascuna de les seves versions històriques. El conjunt de test del
-2018–2020 encara no s'ha avaluat i no entra a la reproducció del mapa.
+2018–2020 s'ha avaluat en un pas separat del mapa de validació.
 
 El mapa és la referència de la versió **sense coordenades**. Una
 comparació espacial posterior podria ajustar el mateix Lasso amb
@@ -512,5 +512,543 @@ latitud i longitud i, en un pas separat, combinar la predicció
 pròpia amb les prediccions de les regions properes del mateix any.
 La distància determinaria els pesos i la validació decidiria quanta
 influència donar als veïns. Això permetria comprovar si incorporar la
-proximitat redueix l'error, mantenint el test reservat fins a la
-comparació final.
+proximitat redueix l'error. El resultat de test de la secció 13 queda
+com a referència de la versió sense coordenades.
+
+## 12. Detall de la regularització del Lasso directe
+
+### RMSE per valor d’α
+
+El model prediu al 0 % de temporada i treballa sense coordenades. El
+RMSE s’expressa en t/ha i els claudàtors indiquen l’interval de
+confiança del 95 %, calculat amb 1.000 rèpliques de bootstrap per anys
+complets. La validació interna recull prediccions cronològiques de
+294 collites del 2009–2014. La validació ampliada del 2015–2018 en
+recull 187 de 50 regions, amb el model ajustat fins al 2014.
+
+| α | RMSE en validació interna (2009–2014) | RMSE en validació ampliada (2015–2018) |
+|---:|---:|---:|
+| 0,0001 | 1,291 [1,106–1,469] | **1,2037 [0,929–1,540]** |
+| 0,0003 | 1,290 [1,106–1,469] | 1,2040 [0,928–1,541] |
+| 0,001 | 1,289 [1,105–1,468] | 1,2051 [0,925–1,547] |
+| 0,003 | 1,287 [1,102–1,467] | 1,2130 [0,924–1,566] |
+| **0,01** | **1,283 [1,101–1,467]** | 1,2258 [0,932–1,600] |
+| 0,03 | 1,284 [1,101–1,472] | 1,2559 [0,941–1,653] |
+| 0,1 | 1,333 [1,149–1,517] | 1,3437 [0,999–1,761] |
+
+El valor escollit originalment és **α = 0,01**, que dona el RMSE més
+baix en la validació interna. A la validació ampliada, el mínim
+puntual és amb **α = 0,0001**, uns **0,022 t/ha** per sota de
+0,01. Els intervals se solapen àmpliament. La taula compara els ajustos
+i el model del mapa continua amb α = 0,01.
+
+### Coeficients exactament a zero amb α = 0,01
+
+En l’ajust final, **6 dels 12 coeficients** queden a zero.
+
+| Columna amb pes zero | Què representa |
+|---|---|
+| `sos` | Dia previst d’inici de la temporada |
+| `eos` | Dia previst de final de la temporada |
+| `crop_area` | Superfície absoluta de blat de moro |
+| `bulk_density` | Densitat aparent del sòl |
+| `drainage_class_4` | Indicador de drenatge de classe 4 |
+| `drainage_class_6` | Indicador de drenatge de classe 6 |
+
+## 13. Avaluació en el test 2018–2020
+
+El **Lasso directe amb α = 0,01** obté un **RMSE de 1,475 t/ha**
+(IC del 95 % **[1,199–1,763]**) sobre **144 collites de 50 regions**.
+Vam mantenir fix l'ajust amb les mateixes 532 mostres d'entrenament
+fins al 2014 i la mateixa preparació de variables. Això permet avaluar
+el model que ja havíem triat sense ajustar-lo als resultats de test.
+
+| Any de test | Mostres | RMSE (t/ha) |
+|---|---:|---:|
+| 2018 | 49 | 1,763 |
+| 2019 | 50 | 1,387 |
+| 2020 | 45 | 1,199 |
+| **2018–2020** | **144** | **1,475 [1,199–1,763]** |
+
+L'interval global s'ha calculat amb 1.000 rèpliques de bootstrap
+per anys complets i llavor 42. Cada fila anual descriu només
+una temporada. El RMSE del test és més alt que el de validació
+(0,966 t/ha). Dins del test, el 2018 té l'error més alt.
+Amb tres anys de test, la variabilitat observada entre temporades
+limita el que podem generalitzar.
+
+Els predictors d'historial només utilitzen rendiments d'anys
+anteriors al que es prediu. Per exemple, l'historial del 2019 pot
+incloure el 2018 si el resultat ja s'ha publicat. Les collites
+del test només es fan servir per actualitzar l'historial dels
+anys posteriors i per calcular l'error. L'avaluació no canvia els
+coeficients ni el valor d'α.
+
+Per reproduir el test amb el mateix entorn de Python:
+
+```powershell
+python -B mapa_lasso.py --test
+```
+
+### Per què ha pujat l’RMSE?
+
+| Diagnòstic (t/ha) | Validació 2015–2017 | Test 2018–2020 |
+|---|---:|---:|
+| MAE del Lasso | 0,692 [0,656–0,780] | 1,040 [0,886–1,268] |
+| Biaix mitjà del Lasso | +0,082 [+0,032 a +0,127] | −0,218 [−0,505 a −0,028] |
+| RMSE de la mitjana històrica regional | 1,386 [1,245–1,504] | 1,792 [1,655–1,936] |
+
+Els claudàtors són intervals del 95 % amb bootstrap per anys complets.
+Els errors absoluts de més de 2 t/ha passen de **6 de 138** a **22 de 144**.
+El **2018** concentra **11** d’aquests 22 casos i aporta el **48,6 % de
+l’error quadràtic total** del test. Les cinc prediccions amb més error
+absolut aporten el **33,7 %** de l’error quadràtic. Per això l’RMSE,
+que dona més pes als errors grans, puja de manera marcada. El MAE
+també puja, de manera que la diferència es veu en la desviació mitjana.
+
+El cas més extrem és **ES130 el 2019**, amb una predicció de **7,36 t/ha**
+i un rendiment registrat d’**1,50 t/ha**. La superfície d’aquell registre
+ja s’havia marcat per revisar durant la neteja. El cas es conserva al
+test perquè compleix els criteris de validesa fixats abans d’avaluar.
+
+La mitjana històrica també empitjora al test. Això indica que la pujada
+d’error no es limita al Lasso. Amb aquestes dades no podem identificar
+la causa agronòmica ni quantificar quina part del canvi prové de tenir
+l’ajust congelat al 2014. Per continuar, es manté aquest resultat com
+a referència. Els ajustos de la comparació espacial s’han de decidir
+amb la validació, sense escollir paràmetres que millorin aquests casos
+després d’haver vist el test.
+
+## 14. Reentrenament del Lasso fins al 2018
+
+Vam repetit l’ajust amb **α = 0,01** i el mateix conjunt de predictors,
+però incorporant les collites del **2015 al 2018** a l’entrenament.
+L’ajust va passar de **532 a 719 mostres amb historial**. Vam tornar
+a ajustar la imputació i l’escalat amb aquest bloc ampliat. El 2019
+i el 2020 es van fer servir per avaluar les prediccions. L’historial
+de cada fila només inclou collites d’anys previs al pronòstic.
+
+Abans de reentrenar, vam calcular l’error de la **validació ampliada
+del 2015 al 2018** amb l’ajust congelat al 2014. El RMSE és de
+**1,226 t/ha** [0,932–1,600] sobre **187 collites de 50 regions**.
+L’interval del 95 % s’ha calculat amb 1.000 rèpliques de bootstrap
+per anys complets. La validació del 2015–2017 donava **0,966 t/ha**.
+Incorporar el 2018, amb un RMSE anual d’**1,763 t/ha**, eleva el
+resultat conjunt. Posteriorment, aquests quatre anys passen a
+formar part de l’ajust ampliat.
+
+| Període avaluat | Mostres | RMSE ajust fins al 2014 (t/ha) | RMSE ajust fins al 2018 (t/ha) |
+|---|---:|---:|---:|
+| 2019 | 50 | 1,387 | 1,375 |
+| 2020 | 45 | 1,199 | 1,235 |
+| **2019–2020** | **95** | **1,301 [1,199–1,387]** | **1,311 [1,235–1,375]** |
+
+Els claudàtors indiquen l’IC del 95 % amb 1.000 rèpliques de
+bootstrap per anys complets. La diferència aparellada global
+(ajust fins al 2018 menys ajust fins al 2014) és de **+0,010 t/ha**
+[−0,012 a +0,037]. Reentrenar millora lleugerament el 2019 i
+empitjora el 2020. Amb dos anys observats, no hi ha prou evidència
+per dir que el reentrenament redueixi l’error.
+
+La baixada respecte dels **1,475 t/ha** del test 2018–2020 s’explica
+perquè la comparació nova avalua uns anys diferents. Només traient
+el 2018 de l’avaluació, l’ajust original del 2014 ja baixa a
+**1,301 t/ha**. Aquest reentrenament és una comprovació retrospectiva,
+ja que els rendiments del 2019 i del 2020 s’havien consultat en el
+test original.
+
+Per reproduir l’ajust ampliat:
+
+```powershell
+python -B mapa_lasso.py --test --entrena-fins 2018
+```
+
+## 15. Què aporta la penalització en la validació ampliada?
+
+Vam comparar un ajust per mínims quadrats amb dos Lasso. Tots tres van
+rebre els mateixos predictors, es van entrenar fins al 2014 i es van
+avaluar sobre les mateixes 187 collites del 2015–2018.
+
+| Model | RMSE de validació (t/ha) | IC del 95 % |
+|---|---:|---:|
+| Regressió lineal ordinària | 1,20370 | 0,930–1,539 |
+| Lasso amb α = 0,0001 | 1,20371 | 0,929–1,540 |
+| Lasso amb α = 0,01 | 1,22575 | 0,932–1,600 |
+
+Els intervals s’han calculat amb 1.000 rèpliques de bootstrap per anys
+complets. Lasso amb α = 0,0001 i mínims quadrats donen pràcticament
+el mateix error. La diferència aparellada del Lasso amb α = 0,01
+respecte de la regressió lineal és de **+0,022 t/ha** [−0,031 a
++0,057], amb **p = 0,625** en el contrast exacte per anys. Amb les
+quatre temporades observades, no hi ha prou evidència que regularitzar
+millori el RMSE. El Lasso amb α = 0,01 continua oferint un ajust amb
+sis coeficients actius. El mapa conserva l’ajust ja documentat.
+
+## 16. Ridge en la validació ampliada
+
+Vam provar Ridge directe amb els mateixos predictors de pretemporada,
+sense coordenades, i les mateixes 187 collites de validació del
+2015–2018. Ridge aplica una penalització quadràtica als coeficients.
+L’α de Ridge té una escala diferent del de Lasso. La imputació i
+l’escalat es van ajustar amb els anys d’entrenament de cada partició.
+
+| α de Ridge | RMSE intern 2009–2014 (t/ha) | RMSE de validació 2015–2018 (t/ha) |
+|---:|---:|---:|
+| 0,01 | 1,291 [1,106–1,469] | 1,204 [0,930–1,539] |
+| 0,1 | 1,290 [1,105–1,468] | 1,204 [0,930–1,539] |
+| 1 | 1,287 [1,101–1,467] | 1,202 [0,929–1,536] |
+| **10** | **1,280 [1,092–1,463]** | 1,194 [0,929–1,519] |
+| 30 | 1,296 [1,113–1,475] | **1,191 [0,939–1,506]** |
+| 100 | 1,383 [1,217–1,549] | 1,229 [0,989–1,535] |
+| 300 | 1,628 [1,472–1,773] | 1,411 [1,179–1,710] |
+| 1.000 | 2,178 [2,046–2,310] | 1,928 [1,694–2,193] |
+
+Els claudàtors indiquen IC del 95 % amb 1.000 rèpliques de bootstrap
+per anys complets. La selecció interna tria **α = 10**. El mínim
+puntual de la validació ampliada és amb α = 30 i correspon a una
+comparació exploratòria.
+
+El Ridge triat redueix l’RMSE observat en **0,009 t/ha** respecte a
+la regressió lineal (diferència aparellada [−0,020 a +0,002],
+**p = 0,375**) i en **0,031 t/ha** respecte al Lasso amb α = 0,01
+([−0,076 a +0,027], **p = 0,625**). Amb quatre anys de validació,
+les dades suggereixen un avantatge petit del Ridge, sense prou
+evidència per confirmar-lo. Aquesta comparació manté el model del
+mapa i els resultats previs de test.
+
+## 17. Tots els models en la validació 2015–2018
+
+Vam repetir la comparació al 0 % de temporada i sense coordenades,
+amb **532 mostres d’entrenament fins al 2014** i les mateixes
+**187 collites de validació de 50 regions**. Vam conservar els
+hiperparàmetres seleccionats abans d’ampliar la validació, inclosos
+els α de Lasso directe (0,01) i relatiu (0,003) i els de Ridge
+directe (10) i relatiu (1). Així podem comparar l’efecte d’incloure
+el 2018 sense reajustar els models als seus resultats.
+
+| Model | Directe · RMSE i IC del 95 % (t/ha) | Relatiu · RMSE i IC del 95 % (t/ha) |
+|---|---:|---:|
+| Lasso | 1,226 [0,932–1,600] | **1,065 [0,868–1,267]** |
+| Ridge | **1,194 [0,929–1,519]** | 1,069 [0,871–1,273] |
+| XGBoost | 1,215 [0,907–1,535] | 1,120 [0,918–1,307] |
+| Random Forest | 1,245 [0,923–1,597] | 1,129 [0,929–1,314] |
+| SVR | 1,203 [0,958–1,470] | 1,136 [0,919–1,333] |
+| Regressió lineal ordinària | 1,204 [0,930–1,539] | — |
+| Tendència lineal regional | 1,305 [1,177–1,432] | — |
+| Mitjana històrica regional | 1,461 [1,305–1,599] | — |
+
+Els intervals s’han calculat amb 1.000 rèpliques de bootstrap per
+anys complets. Random Forest i XGBoost fan la mitjana de les
+prediccions de cinc llavors (42, 101, 202, 303 i 404). La desviació
+típica de l’RMSE entre llavors és de 0,025 i 0,010 t/ha per a Random
+Forest directe i relatiu, i de 0,006 i 0,013 t/ha per a XGBoost.
+
+El **Lasso relatiu** té el menor RMSE i el **Ridge directe** és el
+primer si ens limitem a predir directament t/ha. La diferència
+aparellada entre Lasso relatiu i Ridge relatiu és de **−0,004 t/ha**
+[−0,006 a −0,001], amb **p = 0,25** en el contrast exacte per anys.
+Respecte al Lasso directe, la diferència és de **−0,161 t/ha**
+[−0,332 a +0,036], amb **p = 0,50**. Amb quatre anys, la
+classificació és descriptiva. El 2018, el Lasso relatiu dona un RMSE
+d’**1,358 t/ha** i el directe d’**1,763 t/ha**, mentre que el 2015
+el directe havia donat menys error. El test 2019–2020 es manté com
+a referència dels ajustos ja avaluats.
+
+## 18. Ridge com a model de referència
+
+Per continuar el projecte hem escollit **Ridge directe al 0 %**, que
+obté el millor resultat puntual entre els models directes de la
+validació ampliada. Conservem **α = 10**, triat amb els anys interns
+del 2009–2014. El mínim amb α = 30 es va observar en consultar la
+validació del 2015–2018 i forma part de la comparació exploratòria.
+La taula completa és a la [secció 16](#16-ridge-en-la-validació-ampliada).
+El mapa del 2016 documentat en aquest README correspon a l’ajust Lasso.
+
+### Coeficients de Ridge amb α = 10 i α = 30
+
+Els dos ajustos fan servir les 532 mostres d’entrenament fins al
+2014. Les variables numèriques s’han estandarditzat amb
+l’entrenament. Els indicadors de drenatge prenen els valors 0 i 1.
+
+| Variable | β amb α = 10 | β amb α = 30 |
+|---|---:|---:|
+| `sos` | −0,00845 | −0,01781 |
+| `eos` | −0,08371 | −0,05614 |
+| `crop_area` | −0,10680 | −0,07363 |
+| `crop_area_percentage` | +0,16632 | +0,13728 |
+| `region_area` | +0,21896 | +0,24974 |
+| `awc` | +0,09057 | +0,08511 |
+| `bulk_density` | +0,10148 | +0,10725 |
+| `yield_mean_prev` | +1,29232 | +1,30290 |
+| `yield_prev_year` | +1,73173 | +1,62175 |
+| `drainage_class_4` | +0,01531 | +0,05288 |
+| `drainage_class_5` | −0,24648 | −0,22153 |
+| `drainage_class_6` | +0,23117 | +0,16864 |
+| **Terme constant (β₀)** | **8,67738** | **8,65297** |
+
+Per a una variable numèrica, β és el canvi en t/ha que aporta una
+desviació típica addicional d’aquella variable, amb la resta de
+predictors fixos. L’historial regional té els coeficients numèrics
+més grans en els dos ajustos. Amb α = 30, el pes de l’any anterior
+baixa de 1,732 a 1,622. La penalització redueix la magnitud conjunta
+dels coeficients (norma L2 de 2,213 a 2,125), mentre que alguns
+coeficients individuals pugen perquè els pesos es reparteixen entre
+variables relacionades.
+
+### Ridge amb α = 10 sense tres columnes
+
+Vam retirar `sos`, `eos` i l'indicador `drainage_class_4`
+abans d'entrenar el Ridge. Això redueix l’ajust de **12 a 9
+columnes**. Es mantenen els indicadors de drenatge de les classes
+5 i 6. Per a la classe 4, tots dos valen zero, de manera que és la
+categoria de referència. Vam mantenir les mateixes collites i la
+mateixa preparació de dades.
+
+| Període | Mostres | Ridge complet · RMSE (t/ha) | Ridge reduït · RMSE (t/ha) |
+|---|---:|---:|---:|
+| Validació interna 2009–2014 | 294 | 1,280 [1,092–1,463] | 1,278 [1,092–1,460] |
+| Validació ampliada 2015–2018 | 187 | 1,194 [0,929–1,519] | 1,190 [0,930–1,511] |
+
+Els intervals del 95 % provenen de 1.000 rèpliques de bootstrap
+per anys complets. La diferència aparellada del model reduït
+respecte al complet és de **−0,005 t/ha** [−0,009 a +0,006] en la
+validació ampliada, amb **p = 0,50**. Amb quatre anys, no hi ha prou
+evidència que eliminar les tres columnes millori la predicció.
+L’ajust reduït conserva pràcticament el mateix error amb menys
+columnes d’entrada.
+
+### Ridge amb α = 10 sense `awc`
+
+També vam treure `awc`, la capacitat del sòl de retenir aigua
+disponible. Això deixa **8 columnes** després de codificar el
+drenatge. Vam mantenir les mateixes particions i el mateix α.
+
+| Període | Mostres | Ridge de 9 columnes amb `awc` · RMSE (t/ha) | Ridge de 8 columnes sense `awc` · RMSE (t/ha) |
+|---|---:|---:|---:|
+| Validació interna 2009–2014 | 294 | 1,278 [1,092–1,460] | 1,279 [1,085–1,466] |
+| Validació ampliada 2015–2018 | 187 | 1,190 [0,930–1,511] | 1,193 [0,925–1,525] |
+
+Els IC del 95 % provenen de 1.000 rèpliques de bootstrap per anys
+complets. Sense `awc`, el RMSE puja **0,003 t/ha** en validació
+ampliada (diferència aparellada [−0,008 a +0,013], **p = 0,875**).
+Per als quatre anys observats, l’error es manté pràcticament igual
+amb una columna menys.
+
+## 19. Test del Ridge reduït amb `awc`
+
+Hem escollit el **Ridge directe amb α = 10 i 9 columnes**. Es manté
+`awc` i es retiren `sos`, `eos` i l’indicador de drenatge de
+classe 4. Hem ajustat el model amb **719 mostres fins al 2018** i
+l’hem avaluat en les mateixes **95 collites de 50 regions** que
+el Lasso reentrenat.
+
+| Període de test | Mostres | Ridge reduït · RMSE (t/ha) | Lasso directe · RMSE (t/ha) |
+|---|---:|---:|---:|
+| 2019 | 50 | 1,371 | 1,375 |
+| 2020 | 45 | 1,227 | 1,235 |
+| **2019–2020** | **95** | **1,305 [1,227–1,371]** | **1,311 [1,235–1,375]** |
+
+Els claudàtors indiquen IC del 95 % amb 1.000 rèpliques de
+bootstrap per anys complets. La diferència aparellada
+Ridge menys Lasso és de **−0,006 t/ha** [−0,008 a −0,004],
+amb **p = 0,50**. Amb dos anys, el bootstrap només remostreja
+dos blocs i el contrast exacte té poca resolució. Els resultats
+del test ja s’havien consultat en experiments anteriors, de
+manera que aquest resultat és una comparació retrospectiva.
+
+```powershell
+python -B mapa_lasso.py --test --model ridge --entrena-fins 2018
+```
+
+### Per què l’RMSE passa d’1,190 a 1,305 t/ha?
+
+| Ajust del Ridge reduït | Anys avaluats | RMSE i IC del 95 % (t/ha) |
+|---|---|---:|
+| Fins al 2014 | 2015–2018 | 1,190 [0,930–1,511] |
+| Fins al 2014 | 2019–2020 | 1,310 [1,221–1,384] |
+| Fins al 2018 | 2019–2020 | 1,305 [1,227–1,371] |
+
+Quan mantenim fix l’ajust fins al 2014, canviar els anys avaluats
+eleva l’RMSE en **0,120 t/ha**. Sobre les mateixes 95 collites
+del test, reentrenar-lo fins al 2018 el redueix en **0,005 t/ha**
+(diferència aparellada [−0,013 a +0,006]). La validació tenia tres
+anys amb RMSE baix (0,924, 0,935 i 1,062 t/ha) i un any difícil
+(2018, amb 1,659). Al test, els dos anys tenen errors superiors
+als del 2015–2017. Aquest patró explica la diferència observada
+entre blocs. Els dos anys de test són insuficients per establir
+quina causa concreta va fer més difícils aquelles prediccions.
+
+## 20. Ridge amb una variable de distància regional
+
+Hem afegit una columna al Ridge reduït amb **α = 10** i `awc`.
+Per a cada regió calculem `dist_km_mitjana_regions`, la mitjana
+de les seves distàncies en quilòmetres a les altres 49 regions
+del model. La columna resumeix com de cèntrica o perifèrica
+és la regió. Les distàncies provenen de les coordenades del
+CSV `location`, i el valor es manté igual per a tots els anys.
+Aquest experiment afegeix un predictor fix, de manera que cada
+regió conserva una predicció pròpia.
+
+Els dos Ridge s’han entrenat i escalat amb les mateixes **532
+mostres fins al 2014**, i s’han validat sobre les mateixes **187
+collites de 50 regions** entre el 2015 i el 2018. El model de
+referència té nou columnes i el de la distància, deu.
+
+| Període | RMSE sense distància (t/ha) | RMSE amb distància (t/ha) |
+|---|---:|---:|
+| 2015 | 0,924 | 0,918 |
+| 2016 | 0,935 | 0,941 |
+| 2017 | 1,062 | 1,061 |
+| 2018 | 1,659 | 1,635 |
+| **2015–2018** | **1,190 [0,930–1,511]** | **1,181 [0,930–1,492]** |
+
+Els intervals globals del 95 % provenen de 1.000 rèpliques de
+bootstrap per anys complets. La diferència aparellada global
+(amb distància menys sense distància) és de **−0,009 t/ha**
+[−0,021 a +0,003], amb **p = 0,50**. La millora puntual més gran
+es veu el 2018. Amb quatre anys, no hi ha prou evidència que la
+distància mitjana millori la predicció. Les dades del 2019 i del
+2020 no intervenen en aquesta comparació.
+
+```powershell
+python -B mapa_lasso.py --valida-distancies
+```
+
+## 21. Suavització amb el 20 % de les regions veïnes
+
+Hem aplicat la regla al Ridge amb α = 10, `awc` i distància
+mitjana, després de produir les seves prediccions. Dues regions
+compten com a veïnes quan els seus polígons tenen un tram de
+frontera compartit. El GeoJSON conté **111 parelles** que
+compleixen aquest criteri.
+
+La predicció ajustada és **0,8 × predicció pròpia + 0,2 × mitjana
+de les prediccions dels veïns**. Tots els veïns amb predicció
+tenen el mateix pes dins d’aquesta mitjana. Cada regió consulta
+les prediccions originals del mateix any abans de fer cap
+ajust. Això evita escampar els valors de manera iterativa o
+utilitzar el rendiment real dels veïns. Les **9 de 187 collites**
+sense cap veí disponible mantenen la predicció pròpia.
+
+Per exemple, a **ES511 el 2016**, el Ridge prediu **5,944 t/ha**.
+La mitjana dels seus tres veïns és de **9,645 t/ha**. La regla
+80/20 li dona una predicció de **6,684 t/ha**.
+
+| Any de validació | RMSE original (t/ha) | RMSE suavitzat (t/ha) |
+|---|---:|---:|
+| 2015 | 0,918 | 1,003 |
+| 2016 | 0,941 | 1,164 |
+| 2017 | 1,061 | 1,147 |
+| 2018 | 1,635 | 1,691 |
+| **2015–2018** | **1,181 [0,930–1,492]** | **1,284 [1,046–1,576]** |
+
+Els intervals globals del 95 % provenen de 1.000 rèpliques de
+bootstrap per anys complets. La diferència aparellada amb
+suavització és de **+0,103 t/ha** [0,059–0,191]. L’error puja en
+els quatre anys observats, i el contrast exacte dona **p = 0,125**,
+el mínim bilateral possible amb quatre anys. La validació
+observada afavoreix les prediccions originals. Amb aquesta mostra,
+encara no podem generalitzar el resultat a altres temporades.
+
+Per reproduir l’experiment, cal instal·lar Shapely al mateix
+entorn de Python. El CSV opcional inclou la predicció original,
+el nombre de veïns disponibles, la seva mitjana i el resultat
+del 80/20 per a cada regió i any.
+
+```powershell
+python -m pip install shapely
+python -B mapa_lasso.py --valida-veins --exporta-prediccions prediccions_veins.csv
+```
+
+### Comparació de pesos del veïnat
+
+Vam repetir la combinació amb 17 percentatges de veïnat. Un pes
+del 5 % significa conservar el 95 % de la predicció pròpia i
+afegir el 5 % de la mitjana dels veïns amb frontera. Si no hi ha
+cap veí amb predicció, es manté el 100 % del valor propi a tots
+els percentatges. Vam mantenir fix l’ajust del Ridge i les mateixes
+187 collites de validació del 2015–2018.
+
+| Pes dels veïns | RMSE (t/ha) | IC del 95 % |
+|---:|---:|---:|
+| **0 %** | **1,181** | 0,930–1,492 |
+| 1 % | 1,182 | 0,934–1,494 |
+| 2,5 % | 1,186 | 0,941–1,496 |
+| 5 % | 1,193 | 0,955–1,502 |
+| 7,5 % | 1,203 | 0,962–1,510 |
+| 10 % | 1,215 | 0,971–1,520 |
+| 15 % | 1,245 | 1,001–1,544 |
+| 20 % | 1,284 | 1,046–1,576 |
+| 25 % | 1,331 | 1,099–1,613 |
+| 30 % | 1,384 | 1,158–1,656 |
+| 40 % | 1,508 | 1,294–1,759 |
+| 50 % | 1,651 | 1,446–1,876 |
+| 60 % | 1,808 | 1,610–2,009 |
+| 70 % | 1,976 | 1,783–2,157 |
+| 80 % | 2,153 | 1,963–2,315 |
+| 90 % | 2,336 | 2,147–2,483 |
+| 100 % | 2,524 | 2,335–2,657 |
+
+Els intervals s’han calculat amb 1.000 rèpliques de bootstrap
+per anys complets, fent servir els mateixos anys remostrejats
+per a tots els pesos. L’RMSE observat puja a cada pas de la
+graella. Al 1 % la diferència és de només **+0,002 t/ha**. Al
+20 % arriba a **+0,103 t/ha**. Si escollim el pes segons aquest
+criteri de validació, el millor valor provat és **0 %**.
+
+### Mapes de la suavització, del 0 % al 100 %
+
+El panell mostra les mateixes 49 regions amb predicció del **2016**
+amb pesos de **0 %, 5 %, 20 %, 40 %, 60 % i 100 %**. Tots sis
+mapes fan servir la mateixa escala en t/ha i mantenen en gris les
+regions sense predicció. Al 0 % es veu la predicció pròpia del
+Ridge. Al 100 %, cada regió rep la mitjana original dels seus
+veïns, si en té cap amb predicció aquell any.
+
+També hem atenuat el traç de la frontera per fer visible la
+progressió. El color es manté uniforme dins de cada regió i
+correspon a la predicció calculada per al percentatge del panell.
+L’efecte visual es pot comparar amb la taula d’RMSE anterior.
+
+![Sis mapes del Ridge el 2016, amb el pes dels veïns del 0 % al 100 %](mapes_suavitzacio_ridge_2016.png)
+
+```powershell
+python -B mapa_lasso.py --mapa-suavitzat --any 2016
+```
+
+## 22. Test i mapes del 2020 amb sis pesos
+
+Mostrem sis pesos del veïnat sobre les **45 collites
+del test del 2020**. El Ridge, amb **α = 10**, conserva `awc`
+i el predictor de distància mitjana regional. S’ha ajustat
+fins al 2018. El rendiment del 2019 pot entrar a l’historial
+regional del 2020 i el rendiment real del 2020 es fa servir
+per calcular l’error. Tots els percentatges combinen les mateixes
+prediccions originals per les fronteres compartides.
+
+| Pes dels veïns | RMSE al test del 2020 (t/ha) |
+|---:|---:|
+| **0 %** | **1,226** |
+| 25 % | 1,398 |
+| 50 % | 1,795 |
+| 60 % | 1,990 |
+| 80 % | 2,413 |
+| 100 % | 2,865 |
+
+El **0 %**, seleccionat a la validació, també dona el menor RMSE
+observat al 2020. Amb un pes del 25 % l’error puja **0,172 t/ha**.
+En els mapes, molts colors veïns s’aproximen a mesura que es dona
+més pes a la mitjana. En aquest any, aquest canvi va acompanyat
+d’una pujada de l’error. El 2020 és un sol any i, per tant, no
+permet calcular un interval remostrejant anys complets.
+
+Els mapes mantenen **una escala comuna** i pinten en gris les
+14 regions sense predicció. Les fronteres es dibuixen amb menys
+opacitat a mesura que augmenta el pes, mentre que el color de
+cada polígon continua sent uniforme.
+
+![Test del 2020. Sis mapes amb el 0 %, 25 %, 50 %, 60 %, 80 % i 100 % de pes dels veïns](mapes_suavitzacio_ridge_2020.png)
+
+```powershell
+python -B mapa_lasso.py --mapa-suavitzat --any 2020
+```
